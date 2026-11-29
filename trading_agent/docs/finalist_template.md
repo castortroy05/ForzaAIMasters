@@ -1,0 +1,13 @@
+# Finalist: <TOKEN>  (as of <date>)
+- Thesis (1-2 lines):
+- Supply / unlock schedule (source, date):
+- Revenue, fees, TVL, active users (source, date):
+- Holder concentration (source, date):
+- Does value accrue to the token? (fee switch / buyback / burn / none) Evidence:
+- Confirmed catalysts (dated, primary source):
+- Speculative catalysts (labelled):
+- Bear case (strongest version):
+- Invalidation conditions (measurable):
+- Edge organic or incentive-driven? Already priced in?
+- Cost check: spread + fees + slippage vs expected move:
+- Jev schema overrides (stop_bps, features to add):
