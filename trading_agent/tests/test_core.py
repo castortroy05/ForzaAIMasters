@@ -135,3 +135,16 @@ def test_brier_and_report(tmp_path):
         a.on_snapshot(snap(1000 + i, 100 + i * 0.5))
     rep = report(lp, horizon=5)
     assert rep["scored"] > 0 and rep["brier"] == rep["brier"]
+
+
+def test_time_and_stop_exits(tmp_path):
+    L = RiskLimits(kill_file=str(tmp_path / "K"))
+    cfg = GateConfig(max_hold_bars=3)
+    a = Agent(FakeJev(conf=0.95), PaperBroker(cfg, 1000), cfg, L, log_path=None)
+    assert a.on_snapshot(snap(1000))["action"] == "trade"
+    acts = [a.on_snapshot(snap(1001 + i))["action"] for i in range(3)]
+    assert acts[-1] == "exit" and a.broker.qty == 0            # time stop, no pyramiding before
+    a2 = Agent(FakeJev(conf=0.95), PaperBroker(GateConfig(), 1000), GateConfig(), L, log_path=None)
+    a2.on_snapshot(snap(1000, 100.0))
+    r = a2.on_snapshot(snap(1001, 99.0))                          # -100 bps > 50 bps stop
+    assert r["action"] == "exit" and r["reason"] == "stop"

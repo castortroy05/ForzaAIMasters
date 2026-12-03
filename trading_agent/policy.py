@@ -23,7 +23,8 @@ def cost_adjusted_b(cfg: GateConfig, stop_bps: float) -> float:
     return max(0.0, (cfg.reward_risk * stop_bps - cost) / (stop_bps + cost))
 
 
-def gate(d: Decision, cfg: GateConfig, stop_bps: float = 50.0) -> Intent | None:
+def gate(d: Decision, cfg: GateConfig, stop_bps: float | None = None) -> Intent | None:
+    stop_bps = cfg.stop_bps if stop_bps is None else stop_bps
     side_name, p = d.direction
     if side_name == "neutral" or d.toxic or d.regime == "crisis":
         return None

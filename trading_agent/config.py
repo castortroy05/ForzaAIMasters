@@ -22,3 +22,5 @@ class GateConfig:
     reward_risk: float = 1.5            # b in Kelly; ASSUMPTION, must be calibrated from backtest
     fee_bps: float = 5.0                # ASSUMPTION per side
     slippage_bps: float = 3.0           # ASSUMPTION per side
+    stop_bps: float = 50.0              # hard stop distance from entry (code-enforced)
+    max_hold_bars: int = 12             # time exit; bars of whatever cadence feeds the agent

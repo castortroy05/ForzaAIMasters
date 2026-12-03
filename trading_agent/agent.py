@@ -14,13 +14,16 @@ from .state_engine import BookSnapshot, StateEngine
 
 class Agent:
     def __init__(self, jev: JevClient, broker: PaperBroker, gate_cfg: GateConfig, limits: RiskLimits,
-                 brain: Callable | None = None, log_path: str = "decisions.jsonl", day: str = "d0"):
+                 brain: Callable | None = None, log_path: str | None = "decisions.jsonl", day: str = "d0"):
         self.jev, self.broker, self.cfg = jev, broker, gate_cfg
         self.engine = StateEngine()
         self.risk = RiskManager(limits, broker.cash, day)
         self.brain, self.log_path, self.day = brain, log_path, day
+        self.entry_px, self.bars_held = 0.0, 0
 
     def _log(self, rec: dict) -> None:
+        if self.log_path is None:
+            return
         with open(self.log_path, "a") as f:
             f.write(json.dumps(rec) + "\n")
 
@@ -32,6 +35,13 @@ class Agent:
         self.risk.mark(eq, day)
         rec = {"ts": st.ts_ms, "mid": st.mid, "equity": eq, "action": "none", "reason": ""}
         pos = self.broker.position_notional(st.mid)
+        if pos != 0:  # deterministic exits: hard stop and time stop, never model-driven
+            self.bars_held += 1
+            adverse = (-1 if pos > 0 else 1) * (st.mid / self.entry_px - 1) * 1e4
+            if adverse >= self.cfg.stop_bps or self.bars_held >= self.cfg.max_hold_bars:
+                self.broker.flatten(st.mid)
+                rec.update(action="exit", reason="stop" if adverse >= self.cfg.stop_bps else "time")
+                self._log(rec); return rec
 
         if self.risk.killed or self.risk.check(0, pos, eq).reason.startswith("killed"):
             if pos != 0:
@@ -60,11 +70,14 @@ class Agent:
         intent = gate(d, self.cfg)
         if intent is None:
             rec["reason"] = "gate closed"; self._log(rec); return rec
+        if pos != 0:
+            rec["reason"] = "holding"; self._log(rec); return rec
         target = intent.side * intent.frac_equity * eq
         r = self.risk.check(target - pos, pos, eq)
         rec["risk"] = r.reason
         if r.allowed and r.notional != 0:
             self.broker.trade(r.notional, st.mid)
+            self.entry_px, self.bars_held = st.mid, 0
             rec.update(action="trade", side=intent.side, p=intent.p, notional=r.notional)
         self._log(rec)
         return rec
